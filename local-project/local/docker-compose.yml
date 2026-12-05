@@ -1,6 +1,6 @@
 services:
   frontend:
-    image: rafael244/frontend:1.0.2
+    image: rafael244/frontend:1.0.3
     ports:
       - "80:80"
     networks:
@@ -8,9 +8,13 @@ services:
     restart: on-failure
 
   api:
-    image: rafael244/backend:1.0.2
+    image: rafael244/backend:1.0.3
+    ports:
+      - "8080:8080"
     depends_on:
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment:
       DB_URL: jdbc:mysql://host.docker.internal:3306/${DB_NAME:-boost}?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
@@ -20,6 +24,8 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-boost}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-boost}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:?Preencha JWT_SECRET no .env}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-36000000}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -52,6 +58,20 @@ services:
     networks:
       - app-net
     restart: always
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: boost-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-net
+    restart: unless-stopped
 
   mensageria:
     image: rafael244/mensageria:1.0.3
